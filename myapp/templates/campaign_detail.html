@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}{{ campaign.title }} — Hibret-Fund{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Main column -->
+  <div class="col-lg-8">
+    <div class="card shadow-sm mb-4">
+      {% if campaign.cover_image %}
+        <img src="{{ campaign.cover_image.url }}" class="card-img-top" alt="{{ campaign.title }}"
+             style="max-height:420px; object-fit:cover;">
+      {% endif %}
+      <div class="card-body">
+        
+        <!-- PENDING APPROVAL BANNER (Only shows to organizer/staff if not active) -->
+        {% if campaign.status != "active" and is_owner_or_staff %}
+          <div class="alert alert-warning py-2 px-3 small mb-3">
+            {% if campaign.status == "draft" %}
+              ⏳ <strong>Pending approval.</strong> Your campaign is not visible to the public yet.
+              An admin will review it soon.
+            {% elif campaign.status == "completed" %}
+              ✅ <strong>Completed.</strong> This campaign is no longer accepting donations.
+            {% else %}
+              <strong>Status:</strong> {{ campaign.get_status_display }}
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <h1 class="h3">{{ campaign.title }}</h1>
+        <p class="text-muted small mb-3">
+          Organized by <strong>{{ campaign.organizer.get_username }}</strong>
+          · {{ campaign.created_at|date:"M j, Y" }}
+        </p>
+        <div class="mb-3">
+          <div class="progress progress-thin mb-2">
+            <div class="progress-bar bg-success" style="width: {{ campaign.progress_percent }}%"></div>
+          </div>
+          <div class="d-flex justify-content-between small">
+            <span><strong>{{ campaign.total_raised|floatformat:0 }} ETB</strong> raised</span>
+            <span class="text-muted">{{ campaign.progress_percent }}% of {{ campaign.goal_amount|floatformat:0 }} ETB</span>
+          </div>
+        </div>
+        <div class="border-top pt-3" style="white-space: pre-line;">{{ campaign.story }}</div>
+      </div>
+    </div>
+
+    <!-- Updates -->
+    {% if updates %}
+      <div class="card shadow-sm mb-4">
+        <div class="card-body">
+          <h2 class="h5">Updates</h2>
+          {% for u in updates %}
+            <div class="border-bottom py-2">
+              <h6 class="mb-1">{{ u.title }}</h6>
+              <small class="text-muted">{{ u.created_at|date:"M j, Y" }}</small>
+              <p class="mb-1 mt-2" style="white-space: pre-line;">{{ u.body }}</p>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if update_form %}
+      <div class="card shadow-sm mb-4">
+        <div class="card-body">
+          <h2 class="h6">Post an update (organizer only)</h2>
+          <form method="post" action="{% url 'campaign-update' campaign.pk %}">
+            {% csrf_token %}
+            {{ update_form.as_p }}
+            <button class="btn btn-outline-success btn-sm">Post update</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Comments -->
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h2 class="h5">Comments</h2>
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'comment-add' campaign.pk %}" class="mb-3">
+            {% csrf_token %}
+            {{ comment_form.body }}
+            <button class="btn btn-outline-success btn-sm mt-2">Comment</button>
+          </form>
+        {% else %}
+          <p class="text-muted small"><a href="{% url 'login' %}">Log in</a> to comment.</p>
+        {% endif %}
+        {% for c in comments %}
+          <div class="border-top py-2">
+            <strong>{{ c.author.get_username }}</strong>
+            <small class="text-muted">· {{ c.created_at|timesince }} ago</small>
+            <p class="mb-0">{{ c.body }}</p>
+          </div>
+        {% empty %}
+          <p class="text-muted small mb-0">No comments yet. Be the first.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Side column -->
+  <div class="col-lg-4">
+    <div class="card shadow-sm sticky-top" style="top:1rem;">
+      <div class="card-body">
+        <h2 class="h5">Support this campaign</h2>
+        <p class="text-muted small">
+          <strong>{{ donations|length }}</strong> recent donation{{ donations|length|pluralize }}
+        </p>
+
+        <!-- DISABLE DONATE BUTTON IF NOT ACTIVE -->
+        {% if campaign.status == "active" %}
+          <a href="{% url 'donate' campaign.pk %}" class="btn btn-success btn-lg w-100 mb-3">
+            Donate now
+          </a>
+        {% else %}
+          <button class="btn btn-secondary btn-lg w-100 mb-3" disabled>
+            Not accepting donations
+          </button>
+        {% endif %}
+
+        <h3 class="h6 mt-3">Recent donations</h3>
+         {% for d in donations %}
+          <div class="d-flex align-items-start gap-2 border-top py-2">
+            <div class="donor-avatar">{{ d.display_name|first|upper }}</div>
+            <div>
+              <strong>{{ d.display_name }}</strong>
+              donated <strong>{{ d.amount|floatformat:0 }} ETB</strong>
+              {% if d.message %}<br><small class="text-muted">"{{ d.message }}"</small>{% endif %}
+            </div>
+          </div>
+        {% empty %}
+          <p class="text-muted small">No donations yet. Be the first!</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

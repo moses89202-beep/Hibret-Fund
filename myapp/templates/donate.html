@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Donate to {{ campaign.title }} — Hibret-Fund{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <a href="{% url 'campaign-detail' campaign.pk %}" class="small text-muted text-decoration-none">
+          ← Back to campaign
+        </a>
+        <h1 class="h4 mt-2">Donate to</h1>
+        <h2 class="h5 text-success mb-3">{{ campaign.title }}</h2>
+        <p class="text-muted small">All amounts in Ethiopian Birr (ETB). Minimum 10 ETB.</p>
+
+        <form method="post" novalidate id="donation-form">
+          {% csrf_token %}
+          
+          {% for field in form %}
+            <!-- Skip rendering the is_anonymous checkbox -->
+            {% if field.name != 'is_anonymous' %}
+              <div class="mb-3">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}
+                  <div class="text-danger small">{{ field.errors|striptags }}</div>
+                {% endif %}
+              </div>
+            {% else %}
+              <!-- Render it as a hidden field so the backend still gets it -->
+              {{ field.as_hidden }}
+            {% endif %}
+          {% endfor %}
+
+          <!-- Dynamic Anonymous Message -->
+          <div id="anonymous-message" class="alert alert-info py-2 small mb-3" style="display: none;">
+            🤫 Your donation will be posted as <strong>Anonymous</strong>.
+          </div>
+
+          <button type="submit" class="btn btn-success btn-lg w-100">Donate</button>
+        </form>
+
+        <p class="text-muted small mt-3 mb-0">
+        🔒 You will be redirected to Chapa to complete your payment securely.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    const nameInput = document.getElementById("id_donor_name");
+    const anonHiddenInput = document.getElementById("id_is_anonymous");
+    const anonMessage = document.getElementById("anonymous-message");
+
+    // If the user is not logged in, the name field is visible
+    if (nameInput && anonHiddenInput && nameInput.type !== "hidden") {
+      
+      // Check initial state on page load
+      if (nameInput.value.trim() === "") {
+        anonHiddenInput.value = "true";
+        anonMessage.style.display = "block";
+      }
+
+      nameInput.addEventListener("input", function() {
+        if (this.value.trim() === "") {
+          // Name is empty: make it anonymous
+          anonHiddenInput.value = "true";
+          anonMessage.style.display = "block";
+        } else {
+          // Name is typed: remove anonymous status
+          anonHiddenInput.value = "false";
+          anonMessage.style.display = "none";
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Active campaigns — Hibret-Fund{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h1 class="h3 mb-0">Active campaigns</h1>
+</div>
+
+{% if campaigns %}
+  <div class="row g-4">
+    {% for c in campaigns %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card campaign-card h-100 shadow-sm">
+          {% if c.cover_image %}
+            <img src="{{ c.cover_image.url }}" alt="{{ c.title }}">
+          {% else %}
+            <div class="bg-secondary-subtle d-flex align-items-center justify-content-center" style="height:180px;">
+              <span class="text-muted">No image</span>
+            </div>
+          {% endif %}
+          <div class="card-body d-flex flex-column">
+            <h5 class="card-title">{{ c.title }}</h5>
+            <p class="card-text text-muted small flex-grow-1">{{ c.story|truncatewords:18 }}</p>
+            <div class="progress progress-thin mb-2">
+              <div class="progress-bar bg-success" style="width: {{ c.progress_percent }}%"></div>
+            </div>
+            <div class="d-flex justify-content-between small mb-3">
+              <span><strong>{{ c.total_raised|floatformat:0 }}</strong> ETB raised</span>
+              <span class="text-muted">of {{ c.goal_amount|floatformat:0 }} ETB</span>
+            </div>
+            <a href="{% url 'campaign-detail' c.pk %}" class="btn btn-success w-100">View campaign</a>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="text-center py-5 text-muted">
+    <p>No active campaigns yet.</p>
+    <a class="btn btn-success" href="{% url 'campaign-create' %}">Start the first one</a>
+  </div>
+{% endif %}
+{% endblock %}
