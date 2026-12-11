@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}My Account — Hibret-Fund{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  
+  <!-- Left Column: Profile Info -->
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-4">Profile Settings</h2>
+        
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% for field in form %}
+            <div class="mb-3">
+              <label class="form-label fw-semibold text-dark" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+                <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+          
+          <div class="d-grid mt-4">
+            <button type="submit" class="btn btn-brand">Update Profile</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Campaign Management -->
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h2 class="h5 mb-0">My Campaigns</h2>
+          <a href="{% url 'campaign-create' %}" class="btn btn-sm btn-outline-brand">+ New Campaign</a>
+        </div>
+
+        {% if campaigns %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>Campaign</th>
+                  <th>Status</th>
+                  <th>Raised</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for c in campaigns %}
+                  <tr>
+                    <td>
+                      <a href="{% url 'campaign-detail' c.pk %}" class="fw-bold text-dark text-decoration-none">
+                        {{ c.title }}
+                      </a>
+                      <div class="small text-muted">{{ c.created_at|date:"M j, Y" }}</div>
+                    </td>
+                    <td>
+                      {% if c.status == "active" %}
+                        <span class="badge bg-success">Active</span>
+                      {% elif c.status == "draft" %}
+                        <span class="badge bg-warning text-dark">Pending</span>
+                      {% elif c.status == "completed" %}
+                        <span class="badge bg-primary">Completed</span>
+                      {% else %}
+                        <span class="badge bg-secondary">{{ c.get_status_display }}</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <strong>{{ c.total_raised|floatformat:0 }} ETB</strong>
+                      <div class="small text-muted">of {{ c.goal_amount|floatformat:0 }}</div>
+                    </td>
+                    <td class="text-end">
+                      <a href="{% url 'campaign-edit' c.pk %}" class="btn btn-sm btn-light border">Edit</a>
+                      
+                      <!-- Delete Form (Requires POST for safety) -->
+                      <form action="{% url 'campaign-delete' c.pk %}" method="post" class="d-inline" 
+                            onsubmit="return confirm('Are you sure you want to delete this campaign? This cannot be undone.');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="text-center py-5 text-muted">
+            <span style="font-size: 3rem;">📭</span>
+            <p class="mt-3 mb-0">You haven't created any campaigns yet.</p>
+            <a href="{% url 'campaign-create' %}" class="btn btn-brand mt-3">Start your first campaign</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

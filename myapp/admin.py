@@ -1,7 +1,8 @@
 from django.contrib import admin
 from django.utils.html import format_html
+from django.utils import timezone
 
-from .models import Campaign, Donation, CampaignUpdate, Comment
+from .models import Campaign, Donation, CampaignUpdate, Comment, CampaignMedia
 
 
 # ---------------------------------------------------------------------------
@@ -13,8 +14,15 @@ def _has_extra(model):
 
 
 # ---------------------------------------------------------------------------
-# Campaign
+# Inlines
 # ---------------------------------------------------------------------------
+class CampaignMediaInline(admin.TabularInline):
+    model = CampaignMedia
+    extra = 1
+    fields = ("file", "title", "file_type")
+    readonly_fields = ("file_type",)
+
+
 class CampaignUpdateInline(admin.TabularInline):
     model = CampaignUpdate
     extra = 0
@@ -30,6 +38,9 @@ class DonationInline(admin.TabularInline):
     show_change_link = True
 
 
+# ---------------------------------------------------------------------------
+# Campaign
+# ---------------------------------------------------------------------------
 @admin.register(Campaign)
 class CampaignAdmin(admin.ModelAdmin):
     list_display = (
@@ -51,14 +62,13 @@ class CampaignAdmin(admin.ModelAdmin):
         "total_raised_display",
         "progress_bar",
         "created_at",
-        "cover_preview",
     )
     autocomplete_fields = ("organizer",)
-    inlines = (CampaignUpdateInline, DonationInline)
+    inlines = (CampaignMediaInline, CampaignUpdateInline, DonationInline)
 
     fieldsets = (
         ("Basics", {
-            "fields": ("title", "organizer", "story", "cover_image", "cover_preview"),
+            "fields": ("title", "organizer", "story"),
         }),
         ("Goals & dates", {
             "fields": ("goal_amount", "status", "end_date"),
@@ -92,27 +102,27 @@ class CampaignAdmin(admin.ModelAdmin):
             color=color, pct=pct,
         )
 
-    @admin.display(description="Cover")
-    def cover_preview(self, obj):
-        if obj.cover_image:
-            return format_html(
-                '<img src="{}" style="max-height:180px;border-radius:6px;" />',
-                obj.cover_image.url,
-            )
-        return "—"
-
     @admin.display(boolean=True, description="Ended?")
     def is_ended(self, obj):
-        from django.utils import timezone
         return bool(obj.end_date and obj.end_date < timezone.now().date())
 
     # ----- actions -----
-    actions = ("activate_campaigns", "complete_campaigns", "draft_campaigns")
+    actions = (
+        "approve_campaigns", 
+        "unapprove_campaigns", 
+        "complete_campaigns", 
+        "draft_campaigns"
+    )
 
-    @admin.action(description="Set selected campaigns to ACTIVE")
-    def activate_campaigns(self, request, queryset):
+    @admin.action(description="✅ Approve selected campaigns (make ACTIVE)")
+    def approve_campaigns(self, request, queryset):
         updated = queryset.update(status=Campaign.Status.ACTIVE)
-        self.message_user(request, f"{updated} campaign(s) activated.")
+        self.message_user(request, f"{updated} campaign(s) approved and now live.")
+
+    @admin.action(description="🚫 Unapprove selected campaigns (back to DRAFT)")
+    def unapprove_campaigns(self, request, queryset):
+        updated = queryset.update(status=Campaign.Status.DRAFT)
+        self.message_user(request, f"{updated} campaign(s) sent back to draft.")
 
     @admin.action(description="Set selected campaigns to COMPLETED")
     def complete_campaigns(self, request, queryset):
@@ -136,11 +146,17 @@ class CampaignAdmin(admin.ModelAdmin):
             ]
         return fieldsets
 
-    def get_readonly_fields(self, request, obj=None):
-        ro = list(super().get_readonly_fields(request, obj))
-        if obj is None and not _has_extra(Campaign):
-            ro = [f for f in ro if f != "cover_preview"]
-        return ro
+
+# ---------------------------------------------------------------------------
+# CampaignMedia (Optional: Register it separately too)
+# ---------------------------------------------------------------------------
+@admin.register(CampaignMedia)
+class CampaignMediaAdmin(admin.ModelAdmin):
+    list_display = ("campaign", "title", "file_type", "uploaded_at")
+    list_filter = ("file_type", "uploaded_at")
+    search_fields = ("title", "campaign__title")
+    list_select_related = ("campaign",)
+    readonly_fields = ("uploaded_at", "file_type")
 
 
 # ---------------------------------------------------------------------------
@@ -253,15 +269,7 @@ class CommentAdmin(admin.ModelAdmin):
     def body_preview(self, obj):
         return obj.body[:80] + ("…" if len(obj.body) > 80 else "")
 
-@admin.action(description="✅ Approve selected campaigns (make ACTIVE)")
-def approve_campaigns(self, request, queryset):
-    updated = queryset.update(status=Campaign.Status.ACTIVE)
-    self.message_user(request, f"{updated} campaign(s) approved and now live.")
 
-@admin.action(description="🚫 Unapprove selected campaigns (back to DRAFT)")
-def unapprove_campaigns(self, request, queryset):
-    updated = queryset.update(status=Campaign.Status.DRAFT)
-    self.message_user(request, f"{updated} campaign(s) sent back to draft.")
 # ---------------------------------------------------------------------------
 # Admin site branding
 # ---------------------------------------------------------------------------

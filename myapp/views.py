@@ -1,4 +1,5 @@
 import requests
+import re
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
@@ -16,13 +17,11 @@ from .forms import (
     CommentForm,
     CampaignUpdateForm,
     SignUpForm,
+    UserUpdateForm
 )
-from .models import Campaign, Donation
+from .models import Campaign, CampaignMedia, Donation
 
 
-# -------------------------------------------------------------------
-# Public Views
-# -------------------------------------------------------------------
 
 def campaign_list(request):
     campaigns = Campaign.objects.filter(status=Campaign.Status.ACTIVE).select_related("organizer")
@@ -41,7 +40,6 @@ def campaign_detail(request, pk):
     if campaign.status != Campaign.Status.ACTIVE and not is_owner_or_staff:
         raise Http404("Campaign not found")
 
-    # --- CHAPA INSTANT VERIFICATION ---
     tx_ref = request.GET.get("tx_ref")
     if tx_ref:
         try:
@@ -126,6 +124,10 @@ def donate(request, pk):
                 name_parts = donation.display_name.split(" ", 1)
                 first_name = name_parts[0]
                 last_name = name_parts[1] if len(name_parts) > 1 else "Donor"
+
+                clean_title = re.sub(r'[^a-zA-Z0-9\-_\. ]', '', campaign.title)[:16]
+                if not clean_title.strip():
+                    clean_title = "Donation"
                 
                 payload = {
                     "amount": str(donation.amount),
@@ -137,7 +139,7 @@ def donate(request, pk):
                     "callback_url": settings.CHAPA_CALLBACK_URL,
                     "return_url": f"{request.build_absolute_uri(campaign.get_absolute_url())}?tx_ref={donation.id}&status=success",
                     "customization": {
-                        "title": campaign.title[:16],
+                        "title": clean_title, # Use the sanitized title here
                         "description": "Hibret-Fund Donation"
                     }
                 }
@@ -150,9 +152,8 @@ def donate(request, pk):
                     return redirect(checkout_url)
                 else:
                     messages.error(request, f"Payment initialization failed: {res_data.get('message')}")
-                    donation.delete()  # Clean up the pending donation
+                    donation.delete()
                     return redirect("donate", pk=campaign.pk)
-                # --- END CHAPA INTEGRATION ---
 
         else:
             messages.error(request, "Please fix the errors below.")
@@ -161,13 +162,9 @@ def donate(request, pk):
 
     return render(request, "donate.html", {"campaign": campaign, "form": form})
 
-
 @csrf_exempt
 def donate_callback(request):
-    """
-    Chapa sends a GET request to this URL after payment is completed.
-    We MUST verify the transaction on our server before marking it successful.
-    """
+    
     if request.method == "GET":
         tx_ref = request.GET.get("tx_ref")
         status = request.GET.get("status")
@@ -206,12 +203,22 @@ def donate_callback(request):
 @login_required
 def campaign_create(request):
     if request.method == "POST":
-        form = CampaignForm(request.POST, request.FILES)
+        form = CampaignForm(request.POST) 
+        
         if form.is_valid():
             campaign = form.save(commit=False)
             campaign.organizer = request.user
-            campaign.status = Campaign.Status.DRAFT  # Requires admin approval
+            campaign.status = Campaign.Status.DRAFT
             campaign.save()
+            
+            files = request.FILES.getlist('media_files')
+            
+            for f in files:
+                CampaignMedia.objects.create(
+                    campaign=campaign, 
+                    file=f,
+                    title=f.name[:100]
+                )
             messages.success(request, "Campaign submitted! An admin will review it shortly.")
             return redirect("campaign-detail", pk=campaign.pk)
     else:
@@ -265,3 +272,85 @@ def signup(request):
     else:
         form = SignUpForm()
     return render(request, "signup.html", {"form": form})
+
+
+# ---------- Account Dashboard ----------
+
+@login_required
+def account_dashboard(request):
+    user_campaigns = request.user.campaigns.all().order_by('-created_at')
+    
+    if request.method == "POST":
+        form = UserUpdateForm(request.POST, instance=request.user)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Your profile has been updated!")
+            return redirect("account-dashboard")
+    else:
+        form = UserUpdateForm(instance=request.user)
+
+    return render(request, "account_dashboard.html", {
+        "campaigns": user_campaigns,
+        "form": form
+    })
+
+@login_required
+@require_POST
+def media_delete(request, pk):
+    media = get_object_or_404(CampaignMedia, pk=pk, campaign__organizer=request.user)
+    campaign_pk = media.campaign.pk
+    media.delete()
+    messages.success(request, "Media file deleted.")
+    return redirect("campaign-edit", pk=campaign_pk)
+
+
+@login_required
+def campaign_edit(request, pk):
+    campaign = get_object_or_404(Campaign, pk=pk, organizer=request.user)
+    
+    if request.method == "POST":
+        form = CampaignForm(request.POST, request.FILES, instance=campaign)
+        
+        if form.is_valid():
+            campaign = form.save(commit=False)
+            is_active = request.POST.get("is_active") == "on"
+            
+            if campaign.status in [Campaign.Status.ACTIVE, Campaign.Status.PAUSED]:
+                if is_active:
+                    campaign.status = Campaign.Status.ACTIVE
+                else:
+                    campaign.status = Campaign.Status.PAUSED
+            
+            campaign.save()
+            
+            files = request.FILES.getlist('media_files')
+            for f in files:
+                CampaignMedia.objects.create(
+                    campaign=campaign, 
+                    file=f,
+                    title=f.name[:100]
+                )
+                
+            if not is_active and campaign.status == Campaign.Status.PAUSED:
+                messages.warning(request, "Campaign saved and suspended. Donations are paused.")
+            else:
+                messages.success(request, "Campaign updated successfully.")
+                
+            return redirect("account-dashboard")
+    else:
+        form = CampaignForm(instance=campaign)
+
+    return render(request, "campaign_form.html", {
+        "form": form, 
+        "action": "Edit", 
+        "campaign": campaign,
+        "existing_media": campaign.media.all()
+    })
+
+@login_required
+@require_POST
+def campaign_delete(request, pk):
+    campaign = get_object_or_404(Campaign, pk=pk, organizer=request.user)
+    campaign.delete()
+    messages.success(request, "Campaign deleted successfully.")
+    return redirect("account-dashboard")

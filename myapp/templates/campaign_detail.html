@@ -5,135 +5,356 @@
 <div class="row g-4">
   <!-- Main column -->
   <div class="col-lg-8">
-    <div class="card shadow-sm mb-4">
-      {% if campaign.cover_image %}
-        <img src="{{ campaign.cover_image.url }}" class="card-img-top" alt="{{ campaign.title }}"
-             style="max-height:420px; object-fit:cover;">
+    
+    <!-- Main Campaign Card -->
+    <div class="card mb-4">
+      
+      <!-- 👇 MEDIA GALLERY PAGINATION 👇 -->
+      {% if campaign.media.exists %}
+        <div class="bg-black rounded-top overflow-hidden">
+          
+          <!-- Main Viewer -->
+          <div class="position-relative w-100 d-flex align-items-center justify-content-center" 
+               style="min-height: 300px; max-height: 550px; aspect-ratio: 16/9; background: #0f172a;">
+            
+            {% for media in campaign.media.all %}
+              <div class="media-viewer w-100 h-100 align-items-center justify-content-center {% if not forloop.first %}d-none{% endif %}" 
+                   id="viewer-{{ media.id }}" style="display: flex;">
+                
+                {% if media.file_type == 'image' %}
+                  <!-- Changed cursor to pointer -->
+                  <img src="{{ media.file.url }}" class="d-block mx-auto w-100 h-100 media-img" 
+                       style="object-fit: contain; max-height: 550px; cursor: pointer;" 
+                       alt="{{ media.title }}" 
+                       onclick="openLightbox('{{ media.file.url }}', '{{ media.title }}')">
+                  
+                {% elif media.file_type == 'video' %}
+                  <video controls class="w-100 h-100" style="max-height: 550px; object-fit: contain; background: #000;">
+                    <source src="{{ media.file.url }}">
+                    Your browser does not support the video tag.
+                  </video>
+                  
+                {% elif media.file_type == 'audio' %}
+                  <div class="p-5 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-center" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);">
+                    <span style="font-size: 4rem;">🎵</span>
+                    <h4 class="text-white mt-3 mb-4 text-truncate px-3">{{ media.title }}</h4>
+                    <audio controls class="w-100" style="max-width: 500px;">
+                      <source src="{{ media.file.url }}">
+                    </audio>
+                  </div>
+                  
+                {% else %}
+                  <div class="p-5 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-center" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);">
+                    <span style="font-size: 4rem;">📁</span>
+                    <h4 class="text-white mt-3 mb-2 text-truncate px-3" style="max-width: 90%;">{{ media.title }}</h4>
+                    <p class="text-secondary small mb-4">Document / Archive File</p>
+                    <a href="{{ media.file.url }}" class="btn btn-brand px-4 py-2" target="_blank" download>
+                      ⬇️ Download File
+                    </a>
+                  </div>
+                {% endif %}
+                
+              </div>
+            {% endfor %}
+            
+          </div>
+          
+          <!-- Thumbnail Navigation (Scrollable) -->
+          <div class="d-flex overflow-auto p-3 bg-dark border-top border-secondary" style="gap: 12px; scrollbar-width: thin;">
+            {% for media in campaign.media.all %}
+              <button class="btn p-0 border-2 media-thumbnail position-relative {% if forloop.first %}border-success{% else %}border-transparent{% endif %}" 
+                      style="width: 80px; height: 80px; flex-shrink: 0; overflow: hidden; border-radius: 12px; transition: all 0.2s ease;"
+                      onclick="switchMedia('{{ media.id }}', this)">
+                
+                {% if media.file_type == 'image' %}
+                  <img src="{{ media.file.url }}" style="width: 100%; height: 100%; object-fit: cover;" alt="{{ media.title }}">
+                {% elif media.file_type == 'video' %}
+                  <div class="w-100 h-100 bg-secondary d-flex align-items-center justify-content-center text-white fs-3">🎥</div>
+                {% elif media.file_type == 'audio' %}
+                  <div class="w-100 h-100 bg-secondary d-flex align-items-center justify-content-center text-white fs-3">🎵</div>
+                {% elif media.file_type == 'document' %}
+                  <div class="w-100 h-100 bg-secondary d-flex align-items-center justify-content-center text-white fs-3">📄</div>
+                {% else %}
+                  <div class="w-100 h-100 bg-secondary d-flex align-items-center justify-content-center text-white fs-3">📦</div>
+                {% endif %}
+                
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+      {% else %}
+        <div class="bg-light d-flex flex-column align-items-center justify-content-center border-bottom" style="height: 300px;">
+          <span style="font-size: 3rem;">🖼️</span>
+          <span class="text-muted fw-medium mt-2">No media uploaded for this campaign</span>
+        </div>
       {% endif %}
-      <div class="card-body">
+      <!-- 👆 END MEDIA GALLERY 👆 -->
+      
+      <div class="card-body p-4 p-md-5">
         
-        <!-- PENDING APPROVAL BANNER (Only shows to organizer/staff if not active) -->
+        <!-- PENDING APPROVAL BANNER -->
         {% if campaign.status != "active" and is_owner_or_staff %}
-          <div class="alert alert-warning py-2 px-3 small mb-3">
-            {% if campaign.status == "draft" %}
-              ⏳ <strong>Pending approval.</strong> Your campaign is not visible to the public yet.
-              An admin will review it soon.
-            {% elif campaign.status == "completed" %}
-              ✅ <strong>Completed.</strong> This campaign is no longer accepting donations.
-            {% else %}
-              <strong>Status:</strong> {{ campaign.get_status_display }}
-            {% endif %}
+          <div class="alert alert-warning py-3 px-3 small mb-4 shadow-sm d-flex align-items-center gap-2">
+            <span style="font-size: 1.2rem;">
+              {% if campaign.status == "draft" %}⏳{% else %}✅{% endif %}
+            </span>
+            <div>
+              {% if campaign.status == "draft" %}
+                <strong>Pending approval.</strong> Your campaign is not visible to the public yet. An admin will review it soon.
+              {% elif campaign.status == "completed" %}
+                <strong>Completed.</strong> This campaign is no longer accepting donations.
+              {% else %}
+                <strong>Status:</strong> {{ campaign.get_status_display }}
+              {% endif %}
+            </div>
           </div>
         {% endif %}
 
-        <h1 class="h3">{{ campaign.title }}</h1>
-        <p class="text-muted small mb-3">
-          Organized by <strong>{{ campaign.organizer.get_username }}</strong>
-          · {{ campaign.created_at|date:"M j, Y" }}
+        <h1 class="display-6 mb-2">{{ campaign.title }}</h1>
+        <p class="text-muted small mb-4">
+          Organized by <strong class="text-dark">{{ campaign.organizer.get_username }}</strong>
+          · <span class="text-secondary">{{ campaign.created_at|date:"M j, Y" }}</span>
         </p>
-        <div class="mb-3">
-          <div class="progress progress-thin mb-2">
-            <div class="progress-bar bg-success" style="width: {{ campaign.progress_percent }}%"></div>
+        
+        <!-- Progress Bar -->
+        <div class="mb-4">
+          <div class="progress progress-thin mb-2 shadow-sm">
+            <div class="progress-bar" role="progressbar" style="width: {{ campaign.progress_percent }}%" aria-valuenow="{{ campaign.progress_percent }}" aria-valuemin="0" aria-valuemax="100"></div>
           </div>
-          <div class="d-flex justify-content-between small">
-            <span><strong>{{ campaign.total_raised|floatformat:0 }} ETB</strong> raised</span>
-            <span class="text-muted">{{ campaign.progress_percent }}% of {{ campaign.goal_amount|floatformat:0 }} ETB</span>
+          <div class="d-flex justify-content-between small fw-semibold">
+            <span class="text-dark"><span class="text-success fs-5">{{ campaign.total_raised|floatformat:0 }} ETB</span> raised</span>
+            <span class="text-muted mt-1">{{ campaign.progress_percent }}% of {{ campaign.goal_amount|floatformat:0 }} ETB goal</span>
           </div>
         </div>
-        <div class="border-top pt-3" style="white-space: pre-line;">{{ campaign.story }}</div>
+
+        <div class="border-top pt-4 mt-2" style="white-space: pre-line; font-size: 1.1rem; line-height: 1.7; color: #475569;">
+          {{ campaign.story }}
+        </div>
       </div>
     </div>
 
     <!-- Updates -->
     {% if updates %}
-      <div class="card shadow-sm mb-4">
-        <div class="card-body">
-          <h2 class="h5">Updates</h2>
+      <div class="card mb-4">
+        <div class="card-body p-4 p-md-5">
+          <h2 class="h4 mb-4">Campaign Updates</h2>
           {% for u in updates %}
-            <div class="border-bottom py-2">
-              <h6 class="mb-1">{{ u.title }}</h6>
-              <small class="text-muted">{{ u.created_at|date:"M j, Y" }}</small>
-              <p class="mb-1 mt-2" style="white-space: pre-line;">{{ u.body }}</p>
+            <div class="border-bottom py-3 {% if forloop.last %}border-0 pb-0{% endif %}">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="mb-0">{{ u.title }}</h5>
+                <small class="text-muted">{{ u.created_at|date:"M j, Y" }}</small>
+              </div>
+              <p class="mb-0 text-secondary" style="white-space: pre-line; line-height: 1.6;">{{ u.body }}</p>
             </div>
           {% endfor %}
         </div>
       </div>
     {% endif %}
 
+    <!-- Post Update Form -->
     {% if update_form %}
-      <div class="card shadow-sm mb-4">
-        <div class="card-body">
-          <h2 class="h6">Post an update (organizer only)</h2>
+      <div class="card mb-4 border-success border-opacity-25 bg-success bg-opacity-10">
+        <div class="card-body p-4">
+          <h2 class="h5 text-success mb-3 fw-bold">Post an update (Organizer only)</h2>
           <form method="post" action="{% url 'campaign-update' campaign.pk %}">
             {% csrf_token %}
             {{ update_form.as_p }}
-            <button class="btn btn-outline-success btn-sm">Post update</button>
+            <button class="btn btn-brand btn-sm">Publish Update</button>
           </form>
         </div>
       </div>
     {% endif %}
 
     <!-- Comments -->
-    <div class="card shadow-sm">
-      <div class="card-body">
-        <h2 class="h5">Comments</h2>
+    <div class="card">
+      <div class="card-body p-4 p-md-5">
+        <h2 class="h4 mb-4">Words of support</h2>
+        
         {% if user.is_authenticated %}
-          <form method="post" action="{% url 'comment-add' campaign.pk %}" class="mb-3">
+          <form method="post" action="{% url 'comment-add' campaign.pk %}" class="mb-4">
             {% csrf_token %}
             {{ comment_form.body }}
-            <button class="btn btn-outline-success btn-sm mt-2">Comment</button>
+            <button class="btn btn-brand btn-sm mt-3">Post Comment</button>
           </form>
         {% else %}
-          <p class="text-muted small"><a href="{% url 'login' %}">Log in</a> to comment.</p>
+          <div class="alert alert-light border small mb-4">
+            <a href="{% url 'login' %}" class="fw-bold text-success text-decoration-none">Log in</a> to leave a comment.
+          </div>
         {% endif %}
+
         {% for c in comments %}
-          <div class="border-top py-2">
-            <strong>{{ c.author.get_username }}</strong>
-            <small class="text-muted">· {{ c.created_at|timesince }} ago</small>
-            <p class="mb-0">{{ c.body }}</p>
+          <div class="border-top py-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="text-dark">{{ c.author.get_username }}</strong>
+              <small class="text-muted">{{ c.created_at|timesince }} ago</small>
+            </div>
+            <p class="mb-0 text-secondary">{{ c.body }}</p>
           </div>
         {% empty %}
-          <p class="text-muted small mb-0">No comments yet. Be the first.</p>
+          <p class="text-muted small mb-0">No comments yet. Be the first to show your support!</p>
         {% endfor %}
       </div>
     </div>
   </div>
 
-  <!-- Side column -->
+  <!-- Side column (Donation Box) -->
   <div class="col-lg-4">
-    <div class="card shadow-sm sticky-top" style="top:1rem;">
-      <div class="card-body">
-        <h2 class="h5">Support this campaign</h2>
-        <p class="text-muted small">
-          <strong>{{ donations|length }}</strong> recent donation{{ donations|length|pluralize }}
-        </p>
-
-        <!-- DISABLE DONATE BUTTON IF NOT ACTIVE -->
+    <div class="card sticky-top" style="top: 100px;">
+      <div class="card-body p-4">
+        
+        <h2 class="h5 mb-4">Support this campaign</h2>
+        
+        <!-- Donate Button -->
         {% if campaign.status == "active" %}
-          <a href="{% url 'donate' campaign.pk %}" class="btn btn-success btn-lg w-100 mb-3">
+          <a href="{% url 'donate' campaign.pk %}" class="btn btn-brand btn-lg w-100 mb-4 py-3 fs-5">
             Donate now
           </a>
         {% else %}
-          <button class="btn btn-secondary btn-lg w-100 mb-3" disabled>
+          <button class="btn btn-secondary btn-lg w-100 mb-4 py-3 fs-5" disabled>
             Not accepting donations
           </button>
         {% endif %}
 
-        <h3 class="h6 mt-3">Recent donations</h3>
-         {% for d in donations %}
-          <div class="d-flex align-items-start gap-2 border-top py-2">
-            <div class="donor-avatar">{{ d.display_name|first|upper }}</div>
-            <div>
-              <strong>{{ d.display_name }}</strong>
-              donated <strong>{{ d.amount|floatformat:0 }} ETB</strong>
-              {% if d.message %}<br><small class="text-muted">"{{ d.message }}"</small>{% endif %}
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h3 class="h6 mb-0 text-muted fw-bold text-uppercase" style="letter-spacing: 0.5px; font-size: 0.8rem;">Recent donations</h3>
+          <span class="badge bg-light text-dark border">{{ donations|length }}</span>
+        </div>
+
+        <!-- Donations List -->
+        <div style="max-height: 450px; overflow-y: auto; padding-right: 5px;">
+          {% for d in donations %}
+            <div class="d-flex align-items-start gap-3 py-3 {% if not forloop.last %}border-bottom{% endif %}">
+              <div class="donor-avatar">{{ d.display_name|first|upper }}</div>
+              <div class="flex-grow-1">
+                <div class="d-flex justify-content-between align-items-start">
+                  <strong class="text-dark d-block text-truncate" style="max-width: 130px;">{{ d.display_name }}</strong>
+                  <span class="small text-muted" style="font-size: 0.75rem;">{{ d.created_at|timesince }} ago</span>
+                </div>
+                <span class="text-success fw-bold small d-block mt-1">Donated {{ d.amount|floatformat:0 }} ETB</span>
+                {% if d.message %}
+                  <div class="mt-2 p-2 bg-light rounded text-secondary small fst-italic border">
+                    "{{ d.message }}"
+                  </div>
+                {% endif %}
+              </div>
             </div>
-          </div>
-        {% empty %}
-          <p class="text-muted small">No donations yet. Be the first!</p>
-        {% endfor %}
+          {% empty %}
+            <div class="text-center py-5 text-muted">
+              <span style="font-size: 2.5rem;">🤝</span>
+              <p class="small mt-3 mb-0">No donations yet.<br>Be the first to support!</p>
+            </div>
+          {% endfor %}
+        </div>
+        
       </div>
     </div>
   </div>
 </div>
+
+<!-- 👇 LIGHTBOX OVERLAY 👇 -->
+<div id="lightbox" class="position-fixed top-0 start-0 w-100 h-100 d-none align-items-center justify-content-center" 
+     style="background: rgba(0,0,0,0.9); z-index: 9999; cursor: pointer;" 
+     onclick="closeLightbox(event)">
+  
+  <!-- Close Button -->
+  <button class="btn btn-light position-absolute top-0 end-0 m-4 rounded-circle shadow" 
+          style="width: 50px; height: 50px; z-index: 10000;" 
+          onclick="closeLightbox(event)">
+    ✕
+  </button>
+  
+  <!-- Maximized Image -->
+  <img id="lightbox-img" src="" alt="" class="img-fluid" style="max-width: 95%; max-height: 95vh; object-fit: contain; box-shadow: 0 0 50px rgba(0,0,0,0.5); cursor: default;">
+</div>
+<!-- 👆 END LIGHTBOX OVERLAY 👆 -->
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // --- LIGHTBOX LOGIC ---
+  function openLightbox(imageUrl, title) {
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    
+    lightboxImg.src = imageUrl;
+    lightboxImg.alt = title;
+    
+    // Remove d-none and set display to flex
+    lightbox.classList.remove('d-none');
+    lightbox.style.display = 'flex';
+    
+    // Prevent page from scrolling while lightbox is open
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeLightbox(event) {
+    // Only close if clicking the background or close button, not the image itself
+    if (event && event.target.id === 'lightbox-img') return;
+
+    const lightbox = document.getElementById('lightbox');
+    lightbox.classList.add('d-none');
+    lightbox.style.display = 'none';
+    
+    // Re-enable page scrolling
+    document.body.style.overflow = '';
+  }
+
+  // Close on Escape key
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      const lightbox = document.getElementById('lightbox');
+      if (!lightbox.classList.contains('d-none')) {
+        closeLightbox();
+      }
+    }
+  });
+
+  // --- MEDIA PAGINATION SWITCHER ---
+  function switchMedia(mediaId, btnElement) {
+    // 1. Hide all viewers
+    document.querySelectorAll('.media-viewer').forEach(el => {
+      el.classList.add('d-none');
+      el.style.display = 'none'; 
+    });
+
+    // 2. Show the selected viewer
+    const targetViewer = document.getElementById('viewer-' + mediaId);
+    if (targetViewer) {
+      targetViewer.classList.remove('d-none');
+      targetViewer.style.display = 'flex'; 
+      
+      // Pause any playing videos/audio when switching
+      targetViewer.querySelectorAll('video, audio').forEach(media => media.pause());
+    }
+
+    // 3. Reset all thumbnail borders
+    document.querySelectorAll('.media-thumbnail').forEach(el => {
+      el.classList.remove('border-success');
+      el.classList.add('border-transparent');
+      el.style.opacity = '0.5'; 
+      el.style.transform = 'scale(0.95)';
+    });
+
+    // 4. Highlight the clicked thumbnail
+    if (btnElement) {
+      btnElement.classList.remove('border-transparent');
+      btnElement.classList.add('border-success');
+      btnElement.style.opacity = '1';
+      btnElement.style.transform = 'scale(1)';
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", function() {
+    // Set initial state for thumbnails
+    document.querySelectorAll('.media-thumbnail').forEach(el => {
+      if (!el.classList.contains('border-success')) {
+        el.style.opacity = '0.5';
+        el.style.transform = 'scale(0.95)';
+      } else {
+        el.style.transform = 'scale(1)';
+      }
+    });
+  });
+</script>
 {% endblock %}

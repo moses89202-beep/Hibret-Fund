@@ -2,31 +2,51 @@
 {% block title %}Log in — Hibret-Fund{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-5">
-    <div class="card shadow-sm">
-      <div class="card-body p-4">
-        <h1 class="h4 mb-3">Log in</h1>
+<div class="row justify-content-center align-items-center" style="min-height: 70vh;">
+  <div class="col-md-6 col-lg-5">
+    <div class="card shadow-lg border-0">
+      <div class="card-body p-4 p-md-5">
+        
+        <div class="text-center mb-4">
+          <h1 class="h3 fw-bold mb-2">Welcome back</h1>
+          <p class="text-muted small">Log in to manage your campaigns and donations.</p>
+        </div>
+
         <form method="post" novalidate>
           {% csrf_token %}
+          
           {% if form.non_field_errors %}
-            <div class="alert alert-danger py-2 small">{{ form.non_field_errors|striptags }}</div>
+            <div class="alert alert-danger py-2 small shadow-sm">
+              {{ form.non_field_errors|striptags }}
+            </div>
           {% endif %}
-          <div class="mb-3">
-            <label class="form-label" for="{{ form.username.id_for_label }}">Username</label>
+          
+          <div class="mb-4">
+            <label class="form-label fw-semibold text-dark" for="{{ form.username.id_for_label }}">Username</label>
             <input type="text" name="username" id="{{ form.username.id_for_label }}"
-                   class="form-control" required autofocus>
+                   class="form-control form-control-lg" required autofocus placeholder="Enter your username">
           </div>
-          <div class="mb-3">
-            <label class="form-label" for="{{ form.password.id_for_label }}">Password</label>
+          
+          <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label fw-semibold text-dark mb-0" for="{{ form.password.id_for_label }}">Password</label>
+              <a href="#" class="small text-success text-decoration-none fw-medium">Forgot password?</a>
+            </div>
             <input type="password" name="password" id="{{ form.password.id_for_label }}"
-                   class="form-control" required>
+                   class="form-control form-control-lg" required placeholder="Enter your password">
           </div>
-          <button class="btn btn-success w-100">Log in</button>
+          
+          <div class="d-grid mt-5">
+            <button type="submit" class="btn btn-brand btn-lg py-3 fs-6">Log in</button>
+          </div>
         </form>
-        <p class="text-muted small mt-3 mb-0">
-          New here? <a href="{% url 'signup' %}">Create an account</a>.
-        </p>
+        
+        <div class="text-center mt-4 pt-3 border-top">
+          <p class="text-muted small mb-0">
+            New here? <a href="{% url 'signup' %}" class="text-success fw-bold text-decoration-none">Create an account</a>.
+          </p>
+        </div>
+        
       </div>
     </div>
   </div>

@@ -13,4 +13,8 @@ urlpatterns = [
     path("signup/", views.signup, name="signup"),
     path("login/", auth_views.LoginView.as_view(template_name="login.html"), name="login"),
     path("logout/", auth_views.LogoutView.as_view(next_page="campaign-list"), name="logout"),
+    path("account/", views.account_dashboard, name="account-dashboard"),
+    path("c/<int:pk>/edit/", views.campaign_edit, name="campaign-edit"),
+    path("c/<int:pk>/delete/", views.campaign_delete, name="campaign-delete"),
+    path("media/<int:pk>/delete/", views.media_delete, name="media-delete"),
 ]

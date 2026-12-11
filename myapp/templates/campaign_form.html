@@ -1,26 +1,592 @@
+
 {% extends "base.html" %}
-{% block title %}{{ action }} campaign — Hibret-Fund{% endblock %}
+{% block title %}{{ action }} Campaign — Hibret-Fund{% endblock %}
+
+{% block extra_css %}
+<style>
+  .campaign-form-wrapper {
+    max-width: 820px;
+    margin: 0 auto;
+  }
+
+  .form-header {
+    background: linear-gradient(135deg, #047857, #10b981);
+    color: white;
+    border-radius: 18px 18px 0 0;
+    padding: 32px;
+  }
+
+  .form-header p {
+    color: rgba(255,255,255,.85);
+  }
+
+  .form-main-card {
+    border-radius: 0 0 18px 18px;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 8px 30px rgba(15,23,42,.05);
+    overflow: hidden;
+  }
+
+  .form-section {
+    padding: 28px 32px;
+    border-bottom: 1px solid #eef2f0;
+  }
+
+  .section-heading {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #172b24;
+    margin-bottom: 5px;
+  }
+
+  .section-description {
+    color: #64748b;
+    font-size: .85rem;
+    margin-bottom: 22px;
+  }
+
+  .form-label {
+    font-size: .9rem;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 8px;
+  }
+
+  .form-control,
+  .form-select {
+    border: 1px solid #dbe3df;
+    border-radius: 10px;
+    padding: 11px 13px;
+    font-size: .9rem;
+  }
+
+  .form-control:focus,
+  .form-select:focus {
+    border-color: #10b981;
+    box-shadow: 0 0 0 .2rem rgba(16,185,129,.12);
+  }
+
+  textarea.form-control {
+    min-height: 120px;
+  }
+
+  .form-text {
+    font-size: .78rem;
+  }
+
+  .upload-zone {
+    border: 2px dashed #cbd5e1;
+    border-radius: 14px;
+    background: #f8fafc;
+    padding: 35px 20px;
+    cursor: pointer;
+    transition: all .2s ease;
+  }
+
+  .upload-zone:hover,
+  .upload-zone.drag-active {
+    border-color: #10b981;
+    background: #ecfdf5;
+  }
+
+  .upload-icon {
+    width: 58px;
+    height: 58px;
+    border-radius: 16px;
+    background: #d1fae5;
+    color: #047857;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 27px;
+    margin: 0 auto 15px;
+  }
+
+  .media-item {
+    min-width: 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 11px;
+    padding: 10px 12px;
+    background: white;
+  }
+
+  .media-thumbnail {
+    width: 46px;
+    height: 46px;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+
+  .media-filename {
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .status-panel {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 13px;
+    padding: 18px;
+  }
+
+  .form-footer {
+    background: #f8fafc;
+    padding: 24px 32px;
+  }
+
+  .required-star {
+    color: #dc3545;
+  }
+
+  @media (max-width: 575.98px) {
+    .form-header {
+      padding: 24px 20px;
+    }
+
+    .form-section {
+      padding: 23px 20px;
+    }
+
+    .form-footer {
+      padding: 20px;
+    }
+
+    .media-filename {
+      max-width: 150px;
+    }
+  }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-8 col-lg-6">
-    <div class="card shadow-sm">
-      <div class="card-body p-4">
-        <h1 class="h4 mb-3">{{ action }} a campaign</h1>
-        <form method="post" enctype="multipart/form-data" novalidate>
-          {% csrf_token %}
-          {% for field in form %}
-            <div class="mb-3">
-              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-              {{ field }}
-              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-              {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
-            </div>
-          {% endfor %}
-          <button class="btn btn-success w-100">{{ action }}</button>
-        </form>
+
+<div class="campaign-form-wrapper">
+
+  <!-- Breadcrumb -->
+  <nav aria-label="breadcrumb" class="mb-4">
+    <ol class="breadcrumb small mb-0">
+      <li class="breadcrumb-item">
+        <a href="{% url 'campaign-list' %}"
+           class="text-decoration-none text-success">
+          Campaigns
+        </a>
+      </li>
+      <li class="breadcrumb-item active" aria-current="page">
+        {{ action }} Campaign
+      </li>
+    </ol>
+  </nav>
+
+  <!-- Form Header -->
+  <div class="form-header">
+
+    <div class="d-flex align-items-center gap-3 mb-3">
+      <div class="bg-white bg-opacity-25 rounded-3 p-3 fs-3">
+        {% if action == "Edit" %}✏️{% else %}💚{% endif %}
+      </div>
+
+      <div>
+        <span class="small text-white text-opacity-75 fw-semibold">
+          HIBRET-FUND
+        </span>
+        <h1 class="h3 fw-bold mb-1">
+          {{ action }} your campaign
+        </h1>
       </div>
     </div>
+
+    <p class="mb-0 small">
+      {% if action == "Edit" %}
+        Update your campaign details, manage media, and control its visibility.
+      {% else %}
+        Every great change starts with a helping hand. Tell your story and bring people together to support your cause.
+      {% endif %}
+    </p>
+
+  </div>
+
+  <div class="card form-main-card mb-5">
+
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <!-- SECTION 1: CAMPAIGN DETAILS -->
+      <div class="form-section">
+
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="badge rounded-pill bg-success-subtle text-success">01</span>
+          <h2 class="section-heading mb-0">Campaign Information</h2>
+        </div>
+
+        <p class="section-description">
+          Introduce your cause and explain what you hope to achieve.
+        </p>
+
+        {% for field in form %}
+          <div class="mb-4">
+
+            <label class="form-label" for="{{ field.id_for_label }}">
+              {{ field.label }}
+              {% if field.field.required %}
+                <span class="required-star">*</span>
+              {% endif %}
+            </label>
+
+            {{ field }}
+
+            {% if field.help_text %}
+              <div class="form-text text-muted mt-2">
+                {{ field.help_text }}
+              </div>
+            {% endif %}
+
+            {% if field.errors %}
+              <div class="text-danger small fw-medium mt-2">
+                {{ field.errors|striptags }}
+              </div>
+            {% endif %}
+
+          </div>
+        {% endfor %}
+
+      </div>
+
+
+      <!-- SECTION 2: EXISTING MEDIA -->
+      {% if existing_media %}
+        <div class="form-section">
+
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge rounded-pill bg-success-subtle text-success">02</span>
+            <h2 class="section-heading mb-0">Current Media</h2>
+          </div>
+
+          <p class="section-description">
+            Manage the photos, videos, and documents currently attached to your campaign.
+          </p>
+
+          <div class="d-flex flex-column gap-2">
+
+            {% for media in existing_media %}
+              <div class="media-item d-flex align-items-center justify-content-between gap-2">
+
+                <div class="d-flex align-items-center gap-3 overflow-hidden">
+
+                  {% if media.file_type == 'image' %}
+                    <img
+                      src="{{ media.file.url }}"
+                      alt="{{ media.title }}"
+                      class="media-thumbnail">
+                  {% else %}
+                    <div class="media-thumbnail bg-light d-flex align-items-center justify-content-center fs-4">
+                      📎
+                    </div>
+                  {% endif %}
+
+                  <div class="overflow-hidden">
+                    <div class="fw-semibold small media-filename">
+                      {{ media.title }}
+                    </div>
+                    <div class="text-muted" style="font-size: .75rem;">
+                      Existing attachment
+                    </div>
+                  </div>
+
+                </div>
+
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-danger flex-shrink-0"
+                  onclick="if(confirm('Remove this media file?')) document.getElementById('delete-form-{{ media.pk }}').submit();">
+                  Remove
+                </button>
+
+              </div>
+            {% endfor %}
+
+          </div>
+        </div>
+      {% endif %}
+
+
+      <!-- SECTION 3: UPLOAD MEDIA -->
+      <div class="form-section">
+
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge rounded-pill bg-success-subtle text-success">
+              {% if existing_media %}03{% else %}02{% endif %}
+            </span>
+            <h2 class="section-heading mb-0">Campaign Media</h2>
+          </div>
+
+          <span class="badge bg-light text-secondary border">
+            Optional
+          </span>
+        </div>
+
+        <p class="section-description">
+          Add photos, videos, or documents to help people understand and connect with your cause.
+        </p>
+
+        <!-- Upload Area -->
+        <label
+          id="upload-zone"
+          for="media_files"
+          class="upload-zone d-block text-center">
+
+          <input
+            type="file"
+            name="media_files"
+            id="media_files"
+            class="d-none"
+            multiple
+            accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,.7z">
+
+          <div class="upload-icon">
+            ↑
+          </div>
+
+          <h3 class="h6 fw-bold text-dark mb-2">
+            Click or drag files here
+          </h3>
+
+          <p class="text-muted small mb-2">
+            Upload photos, videos, audio, and supporting documents.
+          </p>
+
+          <span class="btn btn-outline-brand btn-sm px-3">
+            Browse files
+          </span>
+
+          <p class="text-muted mt-3 mb-0" style="font-size: .75rem;">
+            Images · Videos · Audio · PDF · Word · Excel · PowerPoint · ZIP
+          </p>
+
+        </label>
+
+        <!-- Selected Files -->
+        <div id="file-preview" class="mt-3 d-none flex-column gap-2"></div>
+
+      </div>
+
+
+      <!-- SECTION 4: CAMPAIGN VISIBILITY -->
+      {% if action == "Edit" and campaign.status == "active" or campaign.status == "paused" %}
+        <div class="form-section">
+
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge rounded-pill bg-success-subtle text-success">
+              04
+            </span>
+            <h2 class="section-heading mb-0">Campaign Visibility</h2>
+          </div>
+
+          <p class="section-description">
+            Control whether your campaign is currently accepting donations.
+          </p>
+
+          <div class="status-panel">
+
+            <div class="d-flex align-items-center justify-content-between gap-3">
+
+              <div>
+                <div class="fw-bold text-dark mb-1">
+                  Campaign is Active
+                </div>
+
+                <div class="text-muted small">
+                  When active, your campaign can receive donations.
+                  Turn it off to pause donations temporarily.
+                </div>
+              </div>
+
+              <div class="form-check form-switch flex-shrink-0">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  role="switch"
+                  id="statusToggle"
+                  name="is_active"
+                  {% if campaign.status == 'active' %}checked{% endif %}
+                  style="width: 3em; height: 1.5em; cursor: pointer;">
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      {% endif %}
+
+
+      <!-- FORM FOOTER -->
+      <div class="form-footer">
+
+        <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+
+          <div class="text-muted small">
+            <span class="text-danger">*</span>
+            Required fields must be completed.
+          </div>
+
+          <div class="d-flex flex-column flex-sm-row gap-2">
+
+            <a href="{% url 'campaign-list' %}"
+               class="btn btn-outline-secondary px-4 py-2 text-center">
+              Cancel
+            </a>
+
+            <button type="submit"
+                    class="btn btn-brand px-4 py-2">
+              {% if action == "Edit" %}
+                Save Changes →
+              {% else %}
+                Create Campaign →
+              {% endif %}
+            </button>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </form>
+
   </div>
 </div>
+
+
+<!-- Hidden Forms for Deleting Existing Media -->
+{% if existing_media %}
+  {% for media in existing_media %}
+    <form
+      id="delete-form-{{ media.pk }}"
+      action="{% url 'media-delete' media.pk %}"
+      method="post"
+      class="d-none">
+      {% csrf_token %}
+    </form>
+  {% endfor %}
+{% endif %}
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+  const fileInput = document.getElementById("media_files");
+  const previewContainer = document.getElementById("file-preview");
+  const uploadZone = document.getElementById("upload-zone");
+
+  if (!fileInput || !previewContainer || !uploadZone) return;
+
+  // Display selected files
+  function displayFiles(files) {
+
+    previewContainer.innerHTML = "";
+
+    if (!files || files.length === 0) {
+      previewContainer.classList.add("d-none");
+      previewContainer.classList.remove("d-flex");
+      return;
+    }
+
+    previewContainer.classList.remove("d-none");
+    previewContainer.classList.add("d-flex");
+
+    Array.from(files).forEach(function(file) {
+
+      const fileDiv = document.createElement("div");
+
+      fileDiv.className =
+        "media-item d-flex align-items-center justify-content-between gap-2";
+
+      const left = document.createElement("div");
+      left.className =
+        "d-flex align-items-center gap-3 overflow-hidden";
+
+      const icon = document.createElement("div");
+      icon.className =
+        "media-thumbnail bg-light d-flex align-items-center justify-content-center fs-4 flex-shrink-0";
+      icon.textContent = file.type.startsWith("image/") ? "🖼️" :
+                        file.type.startsWith("video/") ? "🎬" :
+                        file.type.startsWith("audio/") ? "🎵" : "📎";
+
+      const nameWrapper = document.createElement("div");
+      nameWrapper.className = "overflow-hidden";
+
+      const name = document.createElement("div");
+      name.className = "fw-semibold small media-filename";
+      name.textContent = file.name;
+
+      const size = document.createElement("div");
+      size.className = "text-muted";
+      size.style.fontSize = ".75rem";
+      size.textContent =
+        (file.size / (1024 * 1024)).toFixed(2) + " MB";
+
+      nameWrapper.appendChild(name);
+      nameWrapper.appendChild(size);
+
+      left.appendChild(icon);
+      left.appendChild(nameWrapper);
+
+      const badge = document.createElement("span");
+      badge.className = "badge bg-success-subtle text-success flex-shrink-0";
+      badge.textContent = "Selected";
+
+      fileDiv.appendChild(left);
+      fileDiv.appendChild(badge);
+
+      previewContainer.appendChild(fileDiv);
+
+    });
+  }
+
+  fileInput.addEventListener("change", function() {
+    displayFiles(this.files);
+  });
+
+  // Drag and drop
+  ["dragenter", "dragover"].forEach(function(eventName) {
+    uploadZone.addEventListener(eventName, function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      uploadZone.classList.add("drag-active");
+    });
+  });
+
+  ["dragleave", "drop"].forEach(function(eventName) {
+    uploadZone.addEventListener(eventName, function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      uploadZone.classList.remove("drag-active");
+    });
+  });
+
+  uploadZone.addEventListener("drop", function(e) {
+
+    const files = e.dataTransfer.files;
+
+    if (files.length) {
+      const transfer = new DataTransfer();
+
+      Array.from(files).forEach(function(file) {
+        transfer.items.add(file);
+      });
+
+      fileInput.files = transfer.files;
+
+      displayFiles(fileInput.files);
+    }
+
+  });
+
+});
+</script>
 {% endblock %}
